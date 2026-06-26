@@ -267,15 +267,16 @@ public class InputWidget extends AbstractWidget
         if (shouldShowError())
         {
             assert this.error != null; // checked in shouldShowError()
-            RenderCommon.drawLabelInBox(
+            RenderCommon.drawLabelWithScale(
                     guiGraphics,
                     error.getMessage(),
-                    this.errorTooltipPadding,
+                    0.75f,
                     this.getX(),
                     this.getY() - errorTooltipHeight - errorTooltipSpacing,
                     this.getX() + this.getWidth(),
                     this.getY() - errorTooltipSpacing,
                     RoundedCorners.all(),
+                    this.outlineThickness,
                     this.backgroundColor,
                     this.error.getColor(),
                     this.error.getColor()
