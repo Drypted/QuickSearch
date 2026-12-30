@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.drypted.quicksearch.client.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "${java}",
   "client": [
     "CreativeModeTabsMixin",
     "GameRendererAccessor"

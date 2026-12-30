@@ -1,13 +1,12 @@
 package com.drypted.quicksearch.client.core.blueprints;
 
 import com.drypted.quicksearch.client.core.blueprints.search.Searchable;
+import com.drypted.quicksearch.client.util.Compat;
+import com.drypted.quicksearch.client.util.ItemCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.item.ItemInput;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -55,13 +54,7 @@ public final class ItemsResultData implements Searchable
 
     private static ItemInput buildItemInput(ItemStack stack)
     {
-        if (stack == null || stack == ItemStack.EMPTY || stack.getItem() == Items.AIR) return null;
-
-        ResourceKey<Item> itemKey = BuiltInRegistries.ITEM.getResourceKey(stack.getItem()).orElseThrow();
-        Holder<Item> holder = BuiltInRegistries.ITEM.getOrThrow(itemKey);
-
-        DataComponentPatch patch = stack.getComponentsPatch();
-        return new ItemInput(holder, patch);
+        return ItemCompat.build(stack);
     }
 
     /* PUBLIC HELPERS */
@@ -107,7 +100,7 @@ public final class ItemsResultData implements Searchable
             return "";
         }
 
-        return definition == null ? "" : definition.serialize(level.registryAccess());
+        return definition == null ? "" : ItemCompat.serialize(definition, level.registryAccess());
     }
 
     /* PRE DEFINED */
@@ -115,7 +108,7 @@ public final class ItemsResultData implements Searchable
     public static final ItemsResultData EMPTY = new ItemsResultData(
             ItemStack.EMPTY,
             "",
-            Identifier.fromNamespaceAndPath("quicksearch", "search_result_data_empty")
+            Compat.id("quicksearch", "search_result_data_empty")
     );
 
     /* SEARCHABLE IMPLEMENTATION */

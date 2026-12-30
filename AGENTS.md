@@ -1,12 +1,14 @@
 # AGENTS Guide for `quicksearch`
 
-<!-- last updated: 2026-05-31 -- this file tracks the codebase; refresh it (and the date) whenever the architecture/flows below change, so it never goes stale. -->
+<!-- last updated: 2026-12-31 -- this file tracks the codebase; refresh it (and the date) whenever the architecture/flows below change, so it never goes stale. -->
 
 ## Scope and source of truth
 
-- Target stack: Minecraft `1.21.11`, Fabric Loader `0.18.4`, Mojang mappings, Java 21 (`build.gradle`, `gradle.properties`).
+- Multi-version project built with **Stonecutter** (`settings.gradle`, `stonecutter.gradle`, `build.gradle`): nodes cover every Minecraft release from `1.20` through `26.4.1` (`1.20.x`, `1.21.x`, `26.x`). `stonecutter.gradle` runs detached (`stonecutter.active(null)`), so every node compiles from generated sources of the shared `src/` tree; conditionals are `//? if >=<version> { ... }` comments (see `client/util/Compat.java` for version shims).
+- Per-version values (`minecraft_version`, `fabric_api_version`, `cloth_version`, `modmenu_version`, `java_version`, `loader_dep`) live in `versions/<version>/gradle.properties`. Shared values (loom `1.20.2`, mod version) live in root `gradle.properties`; Gradle wrapper is Gradle `9.9.4` and requires JDK 25 to configure.
+- Baseline/dev version for references and decompilation notes: Minecraft `1.21.11`, Fabric Loader `0.18.4`, Mojang mappings, Java 21. 26.x builds are unobfuscated (plain `fabric-loom`); 1.20.x–1.21.11 use `fabric-loom-remap` + Mojang mappings. Java release levels: 17 for `1.20`–`1.20.4`, 21 for `1.20.5`–`1.21.11`, 25 for `26.x`.
 - Local decompilation is the authority **when consulted**: `mc_decompiled/`, `fabric_decompiled/`. Keep Mojang names/signatures exactly; never use Yarn names or mix namespaces.
-- External dependencies: Fabric API (`0.141.3+1.21.11`), Cloth Config (`21.11.153`), ModMenu (`17.0.0-beta.2`).
+- External dependencies: Fabric API (per-version `fabric_api_version`), Cloth Config (per-version `cloth_version`), ModMenu (per-version `modmenu_version`, non-transitive), plus `compileOnly org.jspecify:jspecify:1.0.0` for older versions.
 - Repo docs/indexes: per-file source notes in `.index/` (replaces the old `file-descriptions.md`); agent/design docs in `.llm/`; `.github/copilot-instructions.md` for working strategy.
 - Doc maintenance: files that track the codebase (this file, `.llm/**`, `.index/**` entries) carry a date and MUST be refreshed when the related code changes — do not let them go stale.
 
@@ -33,7 +35,8 @@
 - Item index flow: `CreativeModeTabsMixin` (`buildAllTabContents` tail inject) -> `SearchHandler.rebuildGameItems()` (delegates to `ItemIndexBuilder.buildGameItems()`).
 - Search flow: `QuickSearchScreen` text changes -> `ModeSelector` picks `ItemModeHandler` (-> `SearchHandler.searchAsync`) or `CommandsModeHandler` (-> `CommandsHandler` + arg suggestions). Command parsing stays in `core/input/CommandInputParser`.
 - Item actions stay in `GiveItemAction`, `ReplaceHotbarItemAction`, and `ReplaceInventoryItemAction` (creative-mode checks and slot mapping are centralized in action classes).
-- Presets use `PresetStorage` under game-dir `quicksearch-storage/`: `HotbarStorage` (`hotbars.json`, vanilla `Hotbar.CODEC`) and `InventoryStorage` (`inventories.json`, `ItemStack.OPTIONAL_CODEC.listOf()`).
+- Presets use `PresetStorage` under game-dir `quicksearch-storage/`: `HotbarStorage` (`hotbars.json`, 9 `ItemStack`s via `Compat.optionalStackCodec()`) and `InventoryStorage` (`inventories.json`, 36 `ItemStack`s via `Compat.optionalStackCodec()`).
+- Cross-version compatibility lives in `client/util/`: `Compat` (identifier creation, screen switching, key matching, clamping, chat-char check, player messages, widget visibility/geometry, optional stack codec, key input type), `ItemCompat` (`ItemInput` build/create/serialize), and `GlfwKeys` (GLFW constants so 26.x needs no LWJGL dependency). Input events (`KeyEvent`/`MouseButtonEvent`/`CharacterEvent`) are 1.21.9+; render hooks are `renderWidget`/`render` (<26.1), `extractWidgetRenderState`/`extractRenderState` with 3 args (26.1–26.3), single arg with `GuiGraphicsExtractor.mouseX()/mouseY()/partialTicks()` (26.4+). GUI render-state quad submission differs at 26.4 (`net.minecraft.client.renderer.state.gui.GuiElementRenderState`, `GuiPipeline.DEFAULT`, `guiRenderState.addGuiElement`).
 
 ## UI Widget Components
 
@@ -59,11 +62,11 @@
 
 ## Build/debug workflows
 
-- Build: `./gradlew build`
-- Run dev client: `./gradlew runClient`
-- Run server profile when needed: `./gradlew runServer`
+- Build every version: `./gradlew chiseledBuild` (first run configures/remaps all 26 nodes and takes a while)
+- Build one version: `./gradlew :1.21.11:build` (node name = directory under `versions/`)
+- Run dev client for a node: `./gradlew :1.21.11:runClient`
 - Refresh Minecraft/Fabric decompilation context: `./gradlew genSources`
-- Discover available tasks quickly: `./gradlew tasks --all`
+- Automated publishing: `.github/workflows/build.yml` (artifacts), `.github/workflows/publish.yml` + `.github/scripts/publish_mod.py` (Modrinth project `p9WZvvnx` / slug `quick-search`; CurseForge project id/slug via `CURSEFORGE_PROJECT_ID`/`CURSEFORGE_SLUG`). Local publish from built jars: `python .github/scripts/publish_mod.py --local versions`.
 
 ## Project-specific patterns and safety checks
 

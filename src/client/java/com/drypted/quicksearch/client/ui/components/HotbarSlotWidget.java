@@ -8,10 +8,12 @@ import com.drypted.quicksearch.client.core.blueprints.ui.common.RoundedCorners;
 import com.drypted.quicksearch.client.ui.renderer.RenderCommon;
 import com.drypted.quicksearch.client.ui.styling.Styles;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+//? if >=1.21.9 {
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.NonNull;
 
@@ -60,8 +62,26 @@ public class HotbarSlotWidget extends AbstractWidget
                                                                                     .toUpperCase();
     }
 
+    //? if >=26.4 {
     @Override
-    protected void renderWidget(@NonNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick)
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor guiGraphics)
+    {
+        renderCompat(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), guiGraphics.partialTicks());
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    //?} elif >=26.1 {
+    /*@Override
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    {
+        renderCompat(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    *///?} else {
+    /*@Override
+    public void renderWidget(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    *///?}
     {
         RenderCommon.drawRectangle(
                 guiGraphics,
@@ -100,7 +120,7 @@ public class HotbarSlotWidget extends AbstractWidget
                     hotbarKeyTextScale,
                     this.getX() + padding,
                     this.getY() - this.getWidth() + (padding * 2),
-                    this.getRight() - padding,
+                    (this.getX() + this.getWidth()) - padding,
                     this.getY(),
                     RoundedCorners.fromVerticalSides(true, false),
                     this.outlineThickness,
@@ -112,6 +132,7 @@ public class HotbarSlotWidget extends AbstractWidget
         }
     }
 
+    //? if >=1.21.9 {
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick)
     {
@@ -126,6 +147,22 @@ public class HotbarSlotWidget extends AbstractWidget
         }
         return super.mouseClicked(event, doubleClick);
     }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    {
+        if (isMouseOver(mouseX, mouseY))
+        {
+            if (onClickStartCallback != null)
+            {
+                onClickStartCallback.accept(MouseButtonClick.from(mouseX, mouseY, button));
+            }
+            super.mouseClicked(mouseX, mouseY, button);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+    *///?}
 
     /* Getters and Setters */
 

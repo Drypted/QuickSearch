@@ -3,18 +3,26 @@ package com.drypted.quicksearch.client.init;
 import com.drypted.quicksearch.client.QuickSearchClient;
 import com.drypted.quicksearch.client.core.handlers.SearchHandler;
 import com.drypted.quicksearch.client.ui.QuickSearchScreen;
+import com.drypted.quicksearch.client.util.Compat;
+import com.drypted.quicksearch.client.util.GlfwKeys;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+//? if >=26.1 {
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+//?} else {
+/*import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+*///?}
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import static com.drypted.quicksearch.client.QuickSearchClient.MOD_ID;
 
 public class ModKeybinds
 {
+    //? if >=1.21.9 {
     private static final KeyMapping.Category QUICK_SEARCH_KEY_CATEGORY;
+    //?} else {
+    /*private static final String QUICK_SEARCH_KEY_CATEGORY = "key.categories.quicksearch";
+    *///?}
 
     private static KeyMapping openKey;
     private static KeyMapping closeKey;
@@ -26,33 +34,43 @@ public class ModKeybinds
 
     static
     {
-        QUICK_SEARCH_KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(
+        //? if >=1.21.9 {
+        QUICK_SEARCH_KEY_CATEGORY = KeyMapping.Category.register(Compat.id(
                 MOD_ID,
                 "keymappings"
         ));
+        //?}
     }
 
     public static void register()
     {
         // register keybind
-        openKey = getKeyMapping("open", GLFW.GLFW_KEY_Y);
-        closeKey = getKeyMapping("close", GLFW.GLFW_KEY_ESCAPE);
-        openCommandKey = getKeyMapping("open_command", GLFW.GLFW_KEY_U);
-        focusHotbarKey = getKeyMapping("focus_hotbar", GLFW.GLFW_KEY_GRAVE_ACCENT);
-        inputSubmitKey = getKeyMapping("input_submit", GLFW.GLFW_KEY_ENTER);
+        openKey = getKeyMapping("open", GlfwKeys.GLFW_KEY_Y);
+        closeKey = getKeyMapping("close", GlfwKeys.GLFW_KEY_ESCAPE);
+        openCommandKey = getKeyMapping("open_command", GlfwKeys.GLFW_KEY_U);
+        focusHotbarKey = getKeyMapping("focus_hotbar", GlfwKeys.GLFW_KEY_GRAVE_ACCENT);
+        inputSubmitKey = getKeyMapping("input_submit", GlfwKeys.GLFW_KEY_ENTER);
 
-        KeyBindingHelper.registerKeyBinding(openKey);
+        //? if >=26.1 {
+        KeyMappingHelper.registerKeyMapping(openKey);
+        KeyMappingHelper.registerKeyMapping(closeKey);
+        KeyMappingHelper.registerKeyMapping(openCommandKey);
+        KeyMappingHelper.registerKeyMapping(focusHotbarKey);
+        KeyMappingHelper.registerKeyMapping(inputSubmitKey);
+        //?} else {
+        /*KeyBindingHelper.registerKeyBinding(openKey);
         KeyBindingHelper.registerKeyBinding(closeKey);
         KeyBindingHelper.registerKeyBinding(openCommandKey);
         KeyBindingHelper.registerKeyBinding(focusHotbarKey);
         KeyBindingHelper.registerKeyBinding(inputSubmitKey);
+        *///?}
     }
 
     private static KeyMapping getKeyMapping(String id, int glfwKey)
     {
         return new KeyMapping(
                 "key.quicksearch." + id,
-                InputConstants.Type.KEYSYM,
+                Compat.keyType(),
                 glfwKey,
                 QUICK_SEARCH_KEY_CATEGORY
         );
@@ -66,19 +84,23 @@ public class ModKeybinds
             while (openKey.consumeClick())
             {
                 SearchHandler.requestCreativeTabRebuild();
-                client.setScreen(new QuickSearchScreen(false));
+                Compat.setScreen(client, new QuickSearchScreen(false));
             }
             while (openCommandKey.consumeClick())
             {
                 SearchHandler.requestCreativeTabRebuild();
-                client.setScreen(new QuickSearchScreen(true));
+                Compat.setScreen(client, new QuickSearchScreen(true));
             }
         });
     }
 
     /* GETTERS & SETTERS */
 
+    //? if >=1.21.9 {
     public static KeyMapping.Category getQuickSearchKeyCategory() { return QUICK_SEARCH_KEY_CATEGORY; }
+    //?} else {
+    /*public static String getQuickSearchKeyCategory() { return QUICK_SEARCH_KEY_CATEGORY; }
+    *///?}
 
     public static KeyMapping getCloseKey() { return closeKey; }
 

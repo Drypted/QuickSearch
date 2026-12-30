@@ -3,6 +3,7 @@ package com.drypted.quicksearch.client.core.actions;
 import com.drypted.quicksearch.client.QuickSearchClient;
 import com.drypted.quicksearch.client.core.blueprints.ItemsResultData;
 import com.drypted.quicksearch.client.core.blueprints.actions.Action;
+import com.drypted.quicksearch.client.util.ItemCompat;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -29,8 +30,7 @@ public class GiveItemAction extends Action
         ItemStack stack;
         try
         {
-            stack = item.createItemStack(maxStackSize, false);
-            // signature: createItemStack(int maxStackSize, boolean checkSize)
+            stack = ItemCompat.createItemStack(item, maxStackSize, false);
         }
         catch (CommandSyntaxException ignored)
         {
@@ -99,7 +99,7 @@ public class GiveItemAction extends Action
 
         // Feedback
         if (QuickSearchClient.getConfig().notifications.showGive)
-            player.displayClientMessage(Component.literal("Gave " + name), true);
+            com.drypted.quicksearch.client.util.Compat.sendMessage(player, Component.literal("Gave " + name), true);
 
         final float volume = 0.5f;
         final float pitch = ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f;

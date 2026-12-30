@@ -6,17 +6,21 @@ import com.drypted.quicksearch.client.core.blueprints.ui.common.Colors;
 import com.drypted.quicksearch.client.core.blueprints.ui.common.RoundedCorners;
 import com.drypted.quicksearch.client.ui.renderer.RenderCommon;
 import com.drypted.quicksearch.client.ui.styling.Styles;
+import com.drypted.quicksearch.client.util.GlfwKeys;
+//? if >=1.21.9 {
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
-import net.minecraft.client.gui.GuiGraphics;
+//?}
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+//? if >=1.21.9 {
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -144,13 +148,13 @@ public class ScrollBoxWidget extends AbstractWidget
         final int minScrollerHeight = 32;
 
         // max scroller height is viewport height
-        return Mth.clamp(rawScrollerHeight, minScrollerHeight, viewportHeight);
+        return com.drypted.quicksearch.client.util.Compat.clamp(rawScrollerHeight, minScrollerHeight, viewportHeight);
     }
 
     private float scrollBarX()
     {
         // inset by outlineThickness so the scrollbar sits inside the border, not on top of it
-        return getRight() - outlineThickness - scrollbarWidth;
+        return (getX() + getWidth()) - outlineThickness - scrollbarWidth;
     }
 
     private float scrollBarY()
@@ -173,19 +177,19 @@ public class ScrollBoxWidget extends AbstractWidget
 
     private void setScrollAmount(double amount)
     {
-        this.scrollAmount = Mth.clamp(amount, 0.0, (double) maxScrollAmount());
+        this.scrollAmount = com.drypted.quicksearch.client.util.Compat.clamp(amount, 0.0, (double) maxScrollAmount());
     }
 
     private boolean isOverScrollbar(double mouseX, double mouseY)
     {
         return mouseX >= scrollBarX() && mouseX <= scrollBarX() + scrollbarWidth && mouseY >= getY() &&
-                mouseY < getBottom();
+                mouseY < (getY() + getHeight());
     }
 
     private void updateScrollPosition(double mouseY)
     {
         final int topY = getY();
-        final int bottomY = getBottom();
+        final int bottomY = (getY() + getHeight());
 
         if (mouseY < topY)
         {
@@ -203,7 +207,7 @@ public class ScrollBoxWidget extends AbstractWidget
 
             // This centers the scroller thumb on the mouse cursor
             final double mouseOffset = mouseY - getY() - outlineThickness - scrollerHeight / 2.0;
-            final double scrollRatio = Mth.clamp(mouseOffset / trackHeight, 0.0, 1.0);
+            final double scrollRatio = com.drypted.quicksearch.client.util.Compat.clamp(mouseOffset / trackHeight, 0.0, 1.0);
 
             setScrollAmount(scrollRatio * maxScrollAmount());
         }
@@ -211,6 +215,7 @@ public class ScrollBoxWidget extends AbstractWidget
 
     /* Mouse Scroll Input */
 
+    //? if >=1.21.9 {
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent mEv, boolean doubleClick)
     {
@@ -252,7 +257,83 @@ public class ScrollBoxWidget extends AbstractWidget
     }
 
     @Override
+    public boolean mouseDragged(@NonNull MouseButtonEvent mEv, double deltaX, double deltaY)
+    {
+        if (scrolling)
+        {
+            updateScrollPosition(mEv.y());
+            return true;
+        }
+
+        return super.mouseDragged(mEv, deltaX, deltaY);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    {
+        if (scrollbarVisible() && isValidClickButton(button) && isOverScrollbar(mouseX, mouseY))
+        {
+            this.scrolling = true;
+
+            updateScrollPosition(mouseY);
+
+            return true;
+        }
+
+        if (isMouseOver(mouseX, mouseY))
+        {
+            for (int i = children.size() - 1; i >= 0; i--)
+            {
+                AbstractWidget w = children.get(i).widget;
+                if (w.mouseClicked(mouseX, mouseY, button)) return true;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button)
+    {
+        this.scrolling = false;
+
+        for (int i = 0; i < children.size(); i++)
+        {
+            AbstractWidget entry = children.get(i).widget;
+            entry.mouseReleased(mouseX, mouseY, button);
+            if (entry.isMouseOver(mouseX, mouseY)) selectChildByIndex(i);
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY)
+    {
+        if (scrolling)
+        {
+            updateScrollPosition(mouseY);
+            return true;
+        }
+
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+    *///?}
+
+    //? if >=1.20.2 {
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY)
+    {
+        return handleMouseScrolled(mouseX, mouseY, scrollY);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY)
+    {
+        return handleMouseScrolled(mouseX, mouseY, scrollY);
+    }
+    *///?}
+
+    private boolean handleMouseScrolled(double mouseX, double mouseY, double scrollY)
     {
         if (!visible || !isMouseOver(mouseX, mouseY))
         {
@@ -263,18 +344,6 @@ public class ScrollBoxWidget extends AbstractWidget
 
         setScrollAmount(scrollAmount - scrollY * scrollRate());
         return true;
-    }
-
-    @Override
-    public boolean mouseDragged(@NonNull MouseButtonEvent mEv, double deltaX, double deltaY)
-    {
-        if (scrolling)
-        {
-            updateScrollPosition(mEv.y());
-            return true;
-        }
-
-        return super.mouseDragged(mEv, deltaX, deltaY);
     }
 
     public int getChildWidth()
@@ -288,8 +357,26 @@ public class ScrollBoxWidget extends AbstractWidget
 
     /* Render */
 
+    //? if >=26.4 {
     @Override
-    protected void renderWidget(@NonNull GuiGraphics g, int mouseX, int mouseY, float delta)
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor g)
+    {
+        renderCompat(g, g.mouseX(), g.mouseY(), g.partialTicks());
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    //?} elif >=26.1 {
+    /*@Override
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    {
+        renderCompat(g, mouseX, mouseY, delta);
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    *///?} else {
+    /*@Override
+    public void renderWidget(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    *///?}
     {
         layoutChildren();
 
@@ -302,10 +389,12 @@ public class ScrollBoxWidget extends AbstractWidget
         drawChildren(g, mouseX, mouseY, delta, x1, y1, x2, y2);
         renderCustomScrollbar(g);
 
+        //? if >=1.21.9 {
         if (isOverScrollbar(mouseX, mouseY))
         {
             g.requestCursor(this.scrolling ? CursorTypes.RESIZE_NS : CursorTypes.POINTING_HAND);
         }
+        //?}
     }
 
     private void layoutChildren()
@@ -319,19 +408,19 @@ public class ScrollBoxWidget extends AbstractWidget
             AbstractWidget widget = entry.widget;
 
             // x: respect outline border + margin; keep children clear of the scrollbar on the right
-            widget.setPosition((int) (getX() + outlineThickness + margin), getY() + yOffset - scroll);
+            com.drypted.quicksearch.client.util.Compat.setWidgetPosition(widget, (int) (getX() + outlineThickness + margin), getY() + yOffset - scroll);
             widget.setWidth(getChildWidth());
 
             yOffset += widget.getHeight() + spacing;
         }
     }
 
-    private void drawBackground(GuiGraphics g, int x1, int y1, int x2, int y2)
+    private void drawBackground(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2)
     {
         RenderCommon.drawRectangle(g, x1, y1, x2, y2, rounded, outlineThickness, true, bgColor, outlineColor);
     }
 
-    private void drawChildren(GuiGraphics g, int mouseX, int mouseY, float delta, int x1, int y1, int x2, int y2)
+    private void drawChildren(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta, int x1, int y1, int x2, int y2)
     {
         // Clip to the inner content area, keeping children behind the outline and clear of the scrollbar
         g.enableScissor(
@@ -344,14 +433,20 @@ public class ScrollBoxWidget extends AbstractWidget
         for (WidgetEntry e : children)
         {
             AbstractWidget child = e.widget;
-            if (!child.visible) continue;
-            child.render(g, mouseX, mouseY, delta);
+            if (!com.drypted.quicksearch.client.util.Compat.isVisible(child)) continue;
+            //? if >=26.4 {
+            child.extractRenderState(g);
+            //?} elif >=26.1 {
+            /*child.extractRenderState(g, mouseX, mouseY, delta);
+            *///?} else {
+            /*child.render(g, mouseX, mouseY, delta);
+            *///?}
         }
 
         g.disableScissor();
     }
 
-    private void renderCustomScrollbar(GuiGraphics g)
+    private void renderCustomScrollbar(GuiGraphicsExtractor g)
     {
         if (!scrollbarVisible())
         {
@@ -364,7 +459,7 @@ public class ScrollBoxWidget extends AbstractWidget
                 scrollBarX(),
                 getY() + outlineThickness,
                 scrollBarX() + scrollbarWidth,
-                getBottom() - outlineThickness,
+                (getY() + getHeight()) - outlineThickness,
                 RoundedCorners.none(),
                 0,
                 false,
@@ -390,7 +485,7 @@ public class ScrollBoxWidget extends AbstractWidget
                 scrollBarX(),
                 getY() + outlineThickness,
                 scrollBarX() + outlineThickness,
-                getBottom() - outlineThickness,
+                (getY() + getHeight()) - outlineThickness,
                 RoundedCorners.none(),
                 0,
                 false,
@@ -419,26 +514,31 @@ public class ScrollBoxWidget extends AbstractWidget
         updateSelectionState(selectedIndex, focused);
     }
 
+    //? if >=1.21.9 {
     @Override
     public boolean keyPressed(@NonNull KeyEvent kEv)
     {
         if (children.isEmpty()) return super.keyPressed(kEv);
+        return handleKeyPressed(kEv.key(), kEv);
+    }
 
-        switch (kEv.key())
+    private boolean handleKeyPressed(int key, KeyEvent kEv)
+    {
+        switch (key)
         {
-            case GLFW.GLFW_KEY_UP ->
+            case GlfwKeys.GLFW_KEY_UP ->
             {
                 unpressAllChildren();
                 changeSelection(-1);
                 return true;
             }
-            case GLFW.GLFW_KEY_DOWN ->
+            case GlfwKeys.GLFW_KEY_DOWN ->
             {
                 unpressAllChildren();
                 changeSelection(1);
                 return true;
             }
-            case GLFW.GLFW_KEY_SPACE, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER ->
+            case GlfwKeys.GLFW_KEY_SPACE, GlfwKeys.GLFW_KEY_ENTER, GlfwKeys.GLFW_KEY_KP_ENTER ->
             {
                 if (getChildByIndex(selectedIndex) instanceof ScrollBoxWidgetEntry pressable)
                 {
@@ -461,6 +561,49 @@ public class ScrollBoxWidget extends AbstractWidget
 
         return super.keyReleased(kEv);
     }
+    //?} else {
+    /*@Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers)
+    {
+        if (children.isEmpty()) return super.keyPressed(keyCode, scanCode, modifiers);
+
+        switch (keyCode)
+        {
+            case GlfwKeys.GLFW_KEY_UP ->
+            {
+                unpressAllChildren();
+                changeSelection(-1);
+                return true;
+            }
+            case GlfwKeys.GLFW_KEY_DOWN ->
+            {
+                unpressAllChildren();
+                changeSelection(1);
+                return true;
+            }
+            case GlfwKeys.GLFW_KEY_SPACE, GlfwKeys.GLFW_KEY_ENTER, GlfwKeys.GLFW_KEY_KP_ENTER ->
+            {
+                if (getChildByIndex(selectedIndex) instanceof ScrollBoxWidgetEntry pressable)
+                {
+                    pressable.press();
+                    return true;
+                }
+            }
+        }
+
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers)
+    {
+        if (children.isEmpty()) return super.keyPressed(keyCode, scanCode, modifiers);
+
+        unpressAllChildren();
+
+        return super.keyReleased(keyCode, scanCode, modifiers);
+    }
+    *///?}
 
     private void unpressAllChildren()
     {

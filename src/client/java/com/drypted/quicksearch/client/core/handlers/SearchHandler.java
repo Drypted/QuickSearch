@@ -49,11 +49,19 @@ public class SearchHandler
             return;
         }
 
+        //? if >=1.20.2 {
         CreativeModeTabs.tryRebuildTabContents(
                 level.enabledFeatures(),
                 player.canUseGameMasterBlocks(),
                 level.registryAccess()
         );
+        //?} else {
+        /*CreativeModeTabs.tryRebuildTabContents(
+                net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS,
+                player.canUseGameMasterBlocks(),
+                level.registryAccess()
+        );
+        *///?}
     }
 
     /**
@@ -106,7 +114,7 @@ public class SearchHandler
                 // SmartSearch.search returns a Stream; collect up to MAX_RESULTS
                 yield smartSearch.search(query, MAX_RESULTS_SUPPLIER.get()).collect(Collectors.toList());
             }
-            case null, default ->
+            default ->
             {
                 if (simpleSearch == null)
                 {

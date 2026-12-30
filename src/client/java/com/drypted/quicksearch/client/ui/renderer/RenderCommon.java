@@ -4,22 +4,41 @@ import com.drypted.quicksearch.client.core.blueprints.ui.common.Color;
 import com.drypted.quicksearch.client.core.blueprints.ui.common.Colors;
 import com.drypted.quicksearch.client.core.blueprints.ui.common.OutlinedSides;
 import com.drypted.quicksearch.client.core.blueprints.ui.common.RoundedCorners;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+//? if >=26.3 && <26.4 {
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//?} elif >=1.21.6 && <26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?}
+//? if >=1.21.6 {
 import com.mojang.blaze3d.vertex.VertexConsumer;
+//?}
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+//? if >=1.21.6 {
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+//?}
+//? if >=26.4 {
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.gui.GuiPipeline;
+//?} elif >=26.1 {
+/*import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
+*///?} elif >=1.21.6 {
+/*import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
+*///?}
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Range;
+//? if >=1.21.6 {
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
 import org.jspecify.annotations.NonNull;
+//?}
 
 public final class RenderCommon
 {
@@ -28,7 +47,7 @@ public final class RenderCommon
 
     public static void setGlobalAlphaModifier(@Range(from = 0, to = 1) double globalAlphaModifier)
     {
-        GlobalAlphaModifier = Mth.clamp(globalAlphaModifier, 0.0, 1.0);
+        GlobalAlphaModifier = com.drypted.quicksearch.client.util.Compat.clamp(globalAlphaModifier, 0.0, 1.0);
     }
 
     public static double getGlobalAlphaModifier() { return GlobalAlphaModifier; }
@@ -36,7 +55,7 @@ public final class RenderCommon
     /**
      * Fills a rectangle with optional rounded corners and outline.
      *
-     * @param g               `GuiGraphics` context to draw on
+     * @param g               `GuiGraphicsExtractor` context to draw on
      * @param startPosX       Start X position
      * @param startPosY       Start Y position
      * @param endPosX         End X position
@@ -47,7 +66,7 @@ public final class RenderCommon
      * @param backgroundColor Background color
      * @param outlineColor    Outline color
      */
-    public static void drawRectangle(GuiGraphics g, float startPosX, float startPosY, float endPosX, float endPosY,
+    public static void drawRectangle(GuiGraphicsExtractor g, float startPosX, float startPosY, float endPosX, float endPosY,
                                      RoundedCorners corners, float insetThickness, boolean renderOutline,
                                      Color backgroundColor, Color outlineColor)
     {
@@ -71,7 +90,7 @@ public final class RenderCommon
      *
      * @param outlineSides `OutlinedSides` specifying which sides reserve outline thickness
      */
-    public static void drawRectangle(GuiGraphics g, float startPosX, float startPosY, float endPosX, float endPosY,
+    public static void drawRectangle(GuiGraphicsExtractor g, float startPosX, float startPosY, float endPosX, float endPosY,
                                      RoundedCorners corners, float insetThickness, OutlinedSides outlineSides,
                                      boolean renderOutline, Color backgroundColor, Color outlineColor)
     {
@@ -198,7 +217,7 @@ public final class RenderCommon
         }
     }
 
-    private static void drawQuad(GuiGraphics g, float x1, float y1, float x2, float y2, Color color)
+    private static void drawQuad(GuiGraphicsExtractor g, float x1, float y1, float x2, float y2, Color color)
     {
         drawFloatQuad(g, x1, y1, x2, y1, x2, y2, x1, y2, color.asInt());
     }
@@ -207,10 +226,67 @@ public final class RenderCommon
      * Submits an arbitrary float-coordinate quad to the GUI render pipeline. Vertices are in order: top-left,
      * top-right, bottom-right, bottom-left.
      */
-    private static void drawFloatQuad(GuiGraphics g, float ax, float ay, float bx, float by, float cx, float cy,
+    private static void drawFloatQuad(GuiGraphicsExtractor g, float ax, float ay, float bx, float by, float cx, float cy,
                                       float dx, float dy, int color)
     {
-        Matrix3x2fc pose = new Matrix3x2f(g.pose());
+        //? if >=26.4 {
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = computeBounds(pose, ax, ay, bx, by, cx, cy, dx, dy, scissor);
+
+        g.guiRenderState.addGuiElement(new GuiElementRenderState()
+        {
+            @Override
+            public void buildVertices(@NonNull VertexConsumer consumer)
+            {
+                consumer.addVertexWith2DPose(pose, ax, ay).setColor(color);
+                consumer.addVertexWith2DPose(pose, dx, dy).setColor(color);
+                consumer.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                consumer.addVertexWith2DPose(pose, bx, by).setColor(color);
+            }
+
+            @Override
+            public @NonNull GuiPipeline pipeline() { return GuiPipeline.DEFAULT; }
+
+            @Override
+            public @NonNull TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+
+            @Override
+            public ScreenRectangle scissorArea() { return scissor; }
+
+            @Override
+            public ScreenRectangle bounds() { return bounds; }
+        });
+        //?} elif >=26.1 {
+        /*Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = computeBounds(pose, ax, ay, bx, by, cx, cy, dx, dy, scissor);
+
+        g.guiRenderState.addGuiElement(new GuiElementRenderState()
+        {
+            @Override
+            public void buildVertices(@NonNull VertexConsumer consumer)
+            {
+                consumer.addVertexWith2DPose(pose, ax, ay).setColor(color);
+                consumer.addVertexWith2DPose(pose, dx, dy).setColor(color);
+                consumer.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                consumer.addVertexWith2DPose(pose, bx, by).setColor(color);
+            }
+
+            @Override
+            public @NonNull RenderPipeline pipeline() { return RenderPipelines.GUI; }
+
+            @Override
+            public @NonNull TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+
+            @Override
+            public ScreenRectangle scissorArea() { return scissor; }
+
+            @Override
+            public ScreenRectangle bounds() { return bounds; }
+        });
+        *///?} elif >=1.21.9 {
+        /*Matrix3x2f pose = new Matrix3x2f(g.pose());
         ScreenRectangle scissor = g.scissorStack.peek();
         ScreenRectangle bounds = computeBounds(pose, ax, ay, bx, by, cx, cy, dx, dy, scissor);
 
@@ -237,8 +313,47 @@ public final class RenderCommon
             @Override
             public ScreenRectangle bounds() { return bounds; }
         });
+        *///?} elif >=1.21.6 {
+        /*Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = computeBounds(pose, ax, ay, bx, by, cx, cy, dx, dy, scissor);
+
+        g.guiRenderState.submitGuiElement(new GuiElementRenderState()
+        {
+            @Override
+            public void buildVertices(@NonNull VertexConsumer consumer, float z)
+            {
+                consumer.addVertexWith2DPose(pose, ax, ay, z).setColor(color);
+                consumer.addVertexWith2DPose(pose, dx, dy, z).setColor(color);
+                consumer.addVertexWith2DPose(pose, cx, cy, z).setColor(color);
+                consumer.addVertexWith2DPose(pose, bx, by, z).setColor(color);
+            }
+
+            @Override
+            public @NonNull RenderPipeline pipeline() { return RenderPipelines.GUI; }
+
+            @Override
+            public @NonNull TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+
+            @Override
+            public ScreenRectangle scissorArea() { return scissor; }
+
+            @Override
+            public ScreenRectangle bounds() { return bounds; }
+        });
+        *///?} else {
+        /*int minX = Mth.floor(Math.min(Math.min(ax, bx), Math.min(cx, dx)));
+        int minY = Mth.floor(Math.min(Math.min(ay, by), Math.min(cy, dy)));
+        int maxX = Mth.ceil(Math.max(Math.max(ax, bx), Math.max(cx, dx)));
+        int maxY = Mth.ceil(Math.max(Math.max(ay, by), Math.max(cy, dy)));
+        if (maxX > minX && maxY > minY)
+        {
+            g.fill(minX, minY, maxX, maxY, color);
+        }
+        *///?}
     }
 
+    //? if >=1.21.6 {
     private static ScreenRectangle computeBounds(Matrix3x2fc pose, float ax, float ay, float bx, float by, float cx,
                                                  float cy, float dx, float dy, ScreenRectangle scissor)
     {
@@ -260,20 +375,78 @@ public final class RenderCommon
         );
         return scissor != null ? scissor.intersection(rect) : rect;
     }
+    //?}
+
+    /* COMPAT HELPERS */
+
+    public static void pushPose(GuiGraphicsExtractor g)
+    {
+        //? if >=1.21.6 {
+        g.pose().pushMatrix();
+        //?} else {
+        /*g.pose().pushPose();
+        *///?}
+    }
+
+    public static void popPose(GuiGraphicsExtractor g)
+    {
+        //? if >=1.21.6 {
+        g.pose().popMatrix();
+        //?} else {
+        /*g.pose().popPose();
+        *///?}
+    }
+
+    public static void translatePose(GuiGraphicsExtractor g, float x, float y)
+    {
+        //? if >=1.21.6 {
+        g.pose().translate(x, y);
+        //?} else {
+        /*g.pose().translate(x, y, 0.0f);
+        *///?}
+    }
+
+    public static void scalePose(GuiGraphicsExtractor g, float scale)
+    {
+        //? if >=1.21.6 {
+        g.pose().scale(scale, scale);
+        //?} else {
+        /*g.pose().scale(scale, scale, 1.0f);
+        *///?}
+    }
+
+    public static void drawText(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color,
+                                boolean shadow)
+    {
+        //? if >=26.1 {
+        g.text(font, text, x, y, color, shadow);
+        //?} else {
+        /*g.drawString(font, text, x, y, color, shadow);
+        *///?}
+    }
+
+    public static void drawItem(GuiGraphicsExtractor g, ItemStack stack, int x, int y)
+    {
+        //? if >=26.1 {
+        g.fakeItem(stack, x, y);
+        //?} else {
+        /*g.renderItem(stack, x, y);
+        *///?}
+    }
 
     /* LOADERS */
 
     /**
      * Draws a checkmark/tick icon.
      *
-     * @param guiGraphics `GuiGraphics` context to draw on
+     * @param guiGraphics `GuiGraphicsExtractor` context to draw on
      * @param posX        X position of the tick's bounding box
      * @param posY        Y position of the tick's bounding box
      * @param size        Size of the tick's bounding box in pixels
      * @param color       color of the tick
      * @param thickness   Thickness of the tick lines in pixels
      */
-    public static void drawTick(GuiGraphics guiGraphics, int posX, int posY, int size, Color color, int thickness)
+    public static void drawTick(GuiGraphicsExtractor guiGraphics, int posX, int posY, int size, Color color, int thickness)
     {
         thickness = Math.max(1, thickness);
 
@@ -301,14 +474,14 @@ public final class RenderCommon
     /**
      * Draws a three-dot loading animation (dots pulse in sequence).
      *
-     * @param guiGraphics   `GuiGraphics` context to draw on
+     * @param guiGraphics   `GuiGraphicsExtractor` context to draw on
      * @param posX          X position of the animation's bounding box
      * @param posY          Y position of the animation's bounding box
      * @param size          Size of the animation's bounding box in pixels
      * @param color         color of the dots
      * @param currentTimeMs Current time in milliseconds for animation
      */
-    public static void drawThreeDotPulseSpinner(GuiGraphics guiGraphics, int posX, int posY, int size, Color color,
+    public static void drawThreeDotPulseSpinner(GuiGraphicsExtractor guiGraphics, int posX, int posY, int size, Color color,
                                                 long currentTimeMs)
     {
         final int dotCount = 3;
@@ -343,14 +516,14 @@ public final class RenderCommon
     /**
      * Draws a three-dot loading animation (dots bounce and pulse).
      *
-     * @param guiGraphics   `GuiGraphics` context to draw on
+     * @param guiGraphics   `GuiGraphicsExtractor` context to draw on
      * @param posX          X position of the animation's bounding box
      * @param posY          Y position of the animation's bounding box
      * @param size          Size of the animation's bounding box in pixels
      * @param color         color of the dots
      * @param currentTimeMs Current time in milliseconds for animation
      */
-    public static void drawThreeDotBouncePulseSpinner(GuiGraphics guiGraphics, int posX, int posY, int size,
+    public static void drawThreeDotBouncePulseSpinner(GuiGraphicsExtractor guiGraphics, int posX, int posY, int size,
                                                       Color color, long currentTimeMs)
     {
         final int dotCount = 3;
@@ -394,7 +567,7 @@ public final class RenderCommon
     /**
      * Draws an X
      *
-     * @param guiGraphics  `GuiGraphics` context to draw on
+     * @param guiGraphics  `GuiGraphicsExtractor` context to draw on
      * @param startX       Start X position
      * @param startY       Start Y position
      * @param endX         End X position
@@ -404,20 +577,20 @@ public final class RenderCommon
      * @param drawShadow   Whether to draw a shadow
      * @param shadowOffset Offset of the shadow in pixels (allows floats)
      */
-    public static void drawX(GuiGraphics guiGraphics, int startX, int startY, int endX, int endY, Color color,
+    public static void drawX(GuiGraphicsExtractor guiGraphics, int startX, int startY, int endX, int endY, Color color,
                              int thickness, boolean drawShadow, float shadowOffset)
     {
         color = color.withAlpha((int) (color.getAlpha() * GlobalAlphaModifier));
 
         if (drawShadow)
         {
-            guiGraphics.pose().pushMatrix();
-            guiGraphics.pose().translate(thickness * shadowOffset, thickness * shadowOffset);
+            pushPose(guiGraphics);
+            translatePose(guiGraphics, thickness * shadowOffset, thickness * shadowOffset);
 
             drawRasterLine(guiGraphics, startX, startY, endX, endY, thickness, Colors.SHADOW);
             drawRasterLine(guiGraphics, startX, endY, endX, startY, thickness, Colors.SHADOW);
 
-            guiGraphics.pose().popMatrix();
+            popPose(guiGraphics);
         }
 
         drawRasterLine(guiGraphics, startX, startY, endX, endY, thickness, color);
@@ -426,7 +599,7 @@ public final class RenderCommon
 
     /* LABEL */
 
-    public static void drawLabel(GuiGraphics g, String text, int posX, int posY, float scale, int paddingX,
+    public static void drawLabel(GuiGraphicsExtractor g, String text, int posX, int posY, float scale, int paddingX,
                                  int paddingY, RoundedCorners rounded, Color backgroundColor, Color outlineColor,
                                  Color textColor)
     {
@@ -446,7 +619,7 @@ public final class RenderCommon
         );
     }
 
-    public static void drawLabel(GuiGraphics g, String text, int posX, int posY, float scale, int paddingX,
+    public static void drawLabel(GuiGraphicsExtractor g, String text, int posX, int posY, float scale, int paddingX,
                                  int paddingY, RoundedCorners rounded, OutlinedSides outlineSides,
                                  Color backgroundColor, Color outlineColor, Color textColor)
     {
@@ -471,7 +644,7 @@ public final class RenderCommon
         RenderCommon.drawScaledText(g, text, scale, posX, posY, textColor);
     }
 
-    public static void drawLabelWithScale(GuiGraphics g, String text, float scale, int startX, int startY, int endX,
+    public static void drawLabelWithScale(GuiGraphicsExtractor g, String text, float scale, int startX, int startY, int endX,
                                           int endY, RoundedCorners corners, float insetThickness, Color backgroundColor,
                                           Color outlineColor, Color textColor)
     {
@@ -493,7 +666,7 @@ public final class RenderCommon
         );
     }
 
-    public static void drawLabelWithScale(GuiGraphics g, String text, float scale, int startX, int startY, int endX,
+    public static void drawLabelWithScale(GuiGraphicsExtractor g, String text, float scale, int startX, int startY, int endX,
                                           int endY, RoundedCorners corners, float insetThickness,
                                           OutlinedSides outlineSides, Color backgroundColor, Color outlineColor,
                                           Color textColor)
@@ -516,7 +689,7 @@ public final class RenderCommon
         );
     }
 
-    public static void drawLabelWithScale(GuiGraphics g, String text, float scale, int startX, int startY, int endX,
+    public static void drawLabelWithScale(GuiGraphicsExtractor g, String text, float scale, int startX, int startY, int endX,
                                           int endY, RoundedCorners corners, float insetThickness, Color backgroundColor,
                                           Color outlineColor, Color textColor, boolean drawShadow)
     {
@@ -538,7 +711,7 @@ public final class RenderCommon
         );
     }
 
-    public static void drawLabelWithScale(GuiGraphics g, String text, float scale, int startX, int startY, int endX,
+    public static void drawLabelWithScale(GuiGraphicsExtractor g, String text, float scale, int startX, int startY, int endX,
                                           int endY, RoundedCorners corners, float insetThickness,
                                           OutlinedSides outlineSides, Color backgroundColor, Color outlineColor,
                                           Color textColor, boolean drawShadow)
@@ -570,7 +743,7 @@ public final class RenderCommon
         RenderCommon.drawScaledText(g, text, scale, textPosX, textPosY, textColor, drawShadow);
     }
 
-    public static void drawLabelInBox(GuiGraphics g, String text, int padding, int startX, int startY, int endX,
+    public static void drawLabelInBox(GuiGraphicsExtractor g, String text, int padding, int startX, int startY, int endX,
                                       int endY, RoundedCorners corners, Color backgroundColor, Color outlineColor, Color textColor)
     {
         RenderCommon.drawRectangle(g, startX, startY, endX, endY, corners, 1, true, backgroundColor, outlineColor);
@@ -601,27 +774,27 @@ public final class RenderCommon
 
     /* DEBUG */
 
-    public static void __debugDrawWidgetBounds(GuiGraphics g, AbstractWidget widget)
+    public static void __debugDrawWidgetBounds(GuiGraphicsExtractor g, AbstractWidget widget)
     {
         __debugDrawWidgetBounds(g, widget, true);
     }
 
-    public static void __debugDrawWidgetBounds(GuiGraphics g, AbstractWidget widget, boolean above)
+    public static void __debugDrawWidgetBounds(GuiGraphicsExtractor g, AbstractWidget widget, boolean above)
     {
-        g.pose().pushMatrix();
+        pushPose(g);
         drawRectangle(
                 g,
                 widget.getX(),
                 widget.getY(),
-                widget.getRight(),
-                widget.getBottom(),
+                (widget.getX() + widget.getWidth()),
+                (widget.getY() + widget.getHeight()),
                 RoundedCorners.none(),
                 1,
                 true,
                 Colors.DEBUG_RECT_FILL,
                 Colors.DEBUG_RECT_OUTLINE
         );
-        g.pose().popMatrix();
+        popPose(g);
     }
 
     /* MINI-FUNCTIONS */
@@ -629,14 +802,14 @@ public final class RenderCommon
     /**
      * Draws a horizontal line with specified thickness and color.
      *
-     * @param g         `GuiGraphics` context to draw on
+     * @param g         `GuiGraphicsExtractor` context to draw on
      * @param startPosX Starting X position
      * @param endPosX   Ending X position
      * @param posY      Y position of the line
      * @param thickness Thickness of the line in pixels
      * @param color     color of the line
      */
-    public static void drawHorizontalLine(GuiGraphics g, int startPosX, int endPosX, int posY, int thickness,
+    public static void drawHorizontalLine(GuiGraphicsExtractor g, int startPosX, int endPosX, int posY, int thickness,
                                           Color color)
     {
         color = color.withAlpha((int) (color.getAlpha() * GlobalAlphaModifier));
@@ -647,14 +820,14 @@ public final class RenderCommon
     /**
      * Draws a vertical line with specified thickness and color.
      *
-     * @param g         `GuiGraphics` context to draw on
+     * @param g         `GuiGraphicsExtractor` context to draw on
      * @param posX      X position of the line
      * @param startPosY Starting Y position
      * @param endPosY   Ending Y position
      * @param thickness Thickness of the line in pixels
      * @param color     color of the line
      */
-    public static void drawVerticalLine(GuiGraphics g, int posX, int startPosY, int endPosY, int thickness, Color color)
+    public static void drawVerticalLine(GuiGraphicsExtractor g, int posX, int startPosY, int endPosY, int thickness, Color color)
     {
         color = color.withAlpha((int) (color.getAlpha() * GlobalAlphaModifier));
 
@@ -666,13 +839,13 @@ public final class RenderCommon
      *
      * @param scaleFactor Scaling factor (e.g. 1.0 = normal size, 2.0 = double size)
      */
-    public static void drawScaledItemFactor(GuiGraphics g, ItemStack stack, int x, int y, float scaleFactor)
+    public static void drawScaledItemFactor(GuiGraphicsExtractor g, ItemStack stack, int x, int y, float scaleFactor)
     {
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(scaleFactor, scaleFactor);
-        g.renderItem(stack, 0, 0);
-        g.pose().popMatrix();
+        pushPose(g);
+        translatePose(g, x, y);
+        scalePose(g, scaleFactor);
+        drawItem(g, stack, 0, 0);
+        popPose(g);
     }
 
     /**
@@ -680,22 +853,22 @@ public final class RenderCommon
      *
      * @param size Target size in GUI pixels (e.g. 24, 32, 48)
      */
-    public static void drawScaledItemSize(GuiGraphics g, ItemStack stack, int x, int y, int size)
+    public static void drawScaledItemSize(GuiGraphicsExtractor g, ItemStack stack, int x, int y, int size)
     {
         float scale = (float) size / (float) VANILLA_ITEM_SIZE;
         drawScaledItemFactor(g, stack, x, y, scale);
     }
 
-    public static void drawScaledText(GuiGraphics g, String text, float scale, int x, int y, Color color,
+    public static void drawScaledText(GuiGraphicsExtractor g, String text, float scale, int x, int y, Color color,
                                       boolean drawShadow)
     {
         color = color.withAlpha((int) (color.getAlpha() * GlobalAlphaModifier));
 
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(scale, scale);
-        g.drawString(Minecraft.getInstance().font, text, 0, 0, color.asInt(), drawShadow);
-        g.pose().popMatrix();
+        pushPose(g);
+        translatePose(g, x, y);
+        scalePose(g, scale);
+        drawText(g, Minecraft.getInstance().font, text, 0, 0, color.asInt(), drawShadow);
+        popPose(g);
     }
 
     /* MARK: PRIVATE */
@@ -703,7 +876,7 @@ public final class RenderCommon
     /**
      * Helper method to draw a thick line between two points.
      *
-     * @param guiGraphics `GuiGraphics` context to draw on
+     * @param guiGraphics `GuiGraphicsExtractor` context to draw on
      * @param x1          Start X position
      * @param y1          Start Y position
      * @param x2          End X position
@@ -711,7 +884,7 @@ public final class RenderCommon
      * @param thickness   Thickness of the line in pixels
      * @param color       color of the line
      */
-    private static void drawThickLine(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int thickness,
+    private static void drawThickLine(GuiGraphicsExtractor guiGraphics, int x1, int y1, int x2, int y2, int thickness,
                                       Color color)
     {
         if (thickness <= 0) return;
@@ -742,7 +915,7 @@ public final class RenderCommon
      * Fills a convex quadrilateral with float precision using the GUI render pipeline. Vertices in order: (x1,y1),
      * (x2,y2), (x3,y3), (x4,y4) — must be convex and wound correctly.
      */
-    private static void fillQuad(GuiGraphics guiGraphics, float x1, float y1, float x2, float y2, float x3, float y3,
+    private static void fillQuad(GuiGraphicsExtractor guiGraphics, float x1, float y1, float x2, float y2, float x3, float y3,
                                  float x4, float y4, int color)
     {
         drawFloatQuad(guiGraphics, x1, y1, x2, y2, x3, y3, x4, y4, color);
@@ -751,7 +924,7 @@ public final class RenderCommon
     /**
      * Draws a line using Bresenham's algorithm.
      */
-    private static void drawBresenhamLine(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int color)
+    private static void drawBresenhamLine(GuiGraphicsExtractor guiGraphics, int x1, int y1, int x2, int y2, int color)
     {
         int dx = Math.abs(x2 - x1);
         int dy = Math.abs(y2 - y1);
@@ -782,7 +955,7 @@ public final class RenderCommon
     /**
      * Draws a thick line using Bresenham sampling and a square brush.
      */
-    private static void drawRasterLine(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int thickness,
+    private static void drawRasterLine(GuiGraphicsExtractor guiGraphics, int x1, int y1, int x2, int y2, int thickness,
                                        Color color)
     {
         if (thickness <= 0) return;
@@ -823,13 +996,13 @@ public final class RenderCommon
         }
     }
 
-    private static void drawScaledText(GuiGraphics g, String text, float scale, int x, int y, Color color)
+    private static void drawScaledText(GuiGraphicsExtractor g, String text, float scale, int x, int y, Color color)
     {
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(scale, scale);
-        g.drawString(Minecraft.getInstance().font, text, 0, 0, color.asInt());
-        g.pose().popMatrix();
+        pushPose(g);
+        translatePose(g, x, y);
+        scalePose(g, scale);
+        drawText(g, Minecraft.getInstance().font, text, 0, 0, color.asInt(), false);
+        popPose(g);
     }
 
     /* OVERLOADS */
@@ -837,7 +1010,7 @@ public final class RenderCommon
     /**
      * Draws an X
      *
-     * @param guiGraphics `GuiGraphics` context to draw on
+     * @param guiGraphics `GuiGraphicsExtractor` context to draw on
      * @param startX      Start X position
      * @param startY      Start Y position
      * @param endX        End X position
@@ -846,7 +1019,7 @@ public final class RenderCommon
      * @param thickness   Thickness of the X lines in pixels
      * @param drawShadow  Whether to draw a shadow
      */
-    public static void drawX(GuiGraphics guiGraphics, int startX, int startY, int endX, int endY, Color color,
+    public static void drawX(GuiGraphicsExtractor guiGraphics, int startX, int startY, int endX, int endY, Color color,
                              int thickness, boolean drawShadow)
     {
         drawX(guiGraphics, startX, startY, endX, endY, color, thickness, drawShadow, 0.5F);

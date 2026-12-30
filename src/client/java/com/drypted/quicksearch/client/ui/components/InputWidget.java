@@ -9,20 +9,22 @@ import com.drypted.quicksearch.client.init.ModKeybinds;
 import com.drypted.quicksearch.client.ui.renderer.RenderCommon;
 import com.drypted.quicksearch.client.ui.styling.Styles;
 import com.drypted.quicksearch.client.ui.styling.Styles.Input;
+import com.drypted.quicksearch.client.util.Compat;
+import com.drypted.quicksearch.client.util.GlfwKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+//? if >=1.21.9 {
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.StringUtil;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Objects;
@@ -125,8 +127,26 @@ public class InputWidget extends AbstractWidget
         this.errorTooltipSpacing = Styles.Input.ERROR_TOOLTIP_SPACING;
     }
 
+    //? if >=26.4 {
     @Override
-    protected void renderWidget(@NonNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick)
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor guiGraphics)
+    {
+        renderCompat(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), guiGraphics.partialTicks());
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    //?} elif >=26.1 {
+    /*@Override
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    {
+        renderCompat(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    *///?} else {
+    /*@Override
+    public void renderWidget(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    *///?}
     {
         // Determine outline color based on state
         Color currentOutlineColor = shouldShowError()
@@ -160,7 +180,7 @@ public class InputWidget extends AbstractWidget
         if (this.text.isEmpty() && this.suggestion.isEmpty() && !this.placeholder.isEmpty())
         {
             // Render placeholder
-            guiGraphics.drawString(FONT, this.placeholder, textX, textY, placeholderColor.asInt(), false);
+            RenderCommon.drawText(guiGraphics, FONT, this.placeholder, textX, textY, placeholderColor.asInt(), false);
         }
         else
         {
@@ -197,13 +217,14 @@ public class InputWidget extends AbstractWidget
 
                 // the leading part the next Tab press would insert keeps full contrast; the
                 // remainder (e.g. words past the first when doing single-word completion) is dimmed
-                int completableLength = Math.clamp(getCompletableGhostLength(ghostText), 0, ghostText.length());
+                int completableLength = com.drypted.quicksearch.client.util.Compat.clamp(getCompletableGhostLength(ghostText), 0, ghostText.length());
                 String completablePart = ghostText.substring(0, completableLength);
                 String remainderPart = ghostText.substring(completableLength);
 
                 int ghostX = textX + FONT.width(this.text) - scrollOffset;
-                guiGraphics.drawString(FONT, completablePart, ghostX, textY, ghostTextColor.asInt(), false);
-                guiGraphics.drawString(
+                RenderCommon.drawText(guiGraphics, FONT, completablePart, ghostX, textY, ghostTextColor.asInt(), false);
+                RenderCommon.drawText(
+                        guiGraphics,
                         FONT,
                         remainderPart,
                         ghostX + FONT.width(completablePart),
@@ -216,9 +237,10 @@ public class InputWidget extends AbstractWidget
             // Render text
             // Priority: disabled > message > normal
             Color textColor = isDisabled ? disabledTextColor : normalTextColor;
-            guiGraphics.drawString(FONT, beforeSelection, textX - scrollOffset, textY, textColor.asInt(), false);
+            RenderCommon.drawText(guiGraphics, FONT, beforeSelection, textX - scrollOffset, textY, textColor.asInt(), false);
 
-            guiGraphics.drawString(
+            RenderCommon.drawText(
+                    guiGraphics,
                     FONT,
                     selection,
                     (textX + FONT.width(beforeSelection)) - scrollOffset,
@@ -227,7 +249,8 @@ public class InputWidget extends AbstractWidget
                     false
             );
 
-            guiGraphics.drawString(
+            RenderCommon.drawText(
+                    guiGraphics,
                     FONT,
                     afterSelection,
                     (textX + FONT.width(beforeSelection) + FONT.width(selection)) - scrollOffset,
@@ -286,7 +309,7 @@ public class InputWidget extends AbstractWidget
 
     /* Drawing Methods */
 
-    private void drawCaret(GuiGraphics guiGraphics, int textX, int textY)
+    private void drawCaret(GuiGraphicsExtractor guiGraphics, int textX, int textY)
     {
         String textBeforeCursor = this.text.substring(0, cursorPos);
         int caretX = textX + FONT.width(textBeforeCursor) - scrollOffset;
@@ -299,7 +322,7 @@ public class InputWidget extends AbstractWidget
         }
     }
 
-    private void drawSelection(GuiGraphics guiGraphics, int textX, int textY)
+    private void drawSelection(GuiGraphicsExtractor guiGraphics, int textX, int textY)
     {
         int start = Math.min(selectionStart, selectionEnd);
         int end = Math.max(selectionStart, selectionEnd);
@@ -328,7 +351,7 @@ public class InputWidget extends AbstractWidget
         }
     }
 
-    private void drawLoadingAtEnd(GuiGraphics guiGraphics)
+    private void drawLoadingAtEnd(GuiGraphicsExtractor guiGraphics)
     {
         int size = this.height - (2 * indicatorPaddingRight);
         int loadingX = this.getX() + this.getWidth() - indicatorPaddingRight - size;
@@ -350,7 +373,7 @@ public class InputWidget extends AbstractWidget
         return textWidth + (tabIndicatorPaddingX * 2);
     }
 
-    private void drawTabIndicator(GuiGraphics guiGraphics)
+    private void drawTabIndicator(GuiGraphicsExtractor guiGraphics)
     {
         int badgeWidth = tabIndicatorWidth();
         int badgeHeight = this.height - (2 * indicatorPaddingRight);
@@ -405,12 +428,13 @@ public class InputWidget extends AbstractWidget
     /* Text Editing */
 
 
+    //? if >=1.21.9 {
     @Override
     public boolean charTyped(@NonNull CharacterEvent chEv)
     {
         if (!this.isFocused() || isDisabled || isReadOnly) return false;
 
-        if (StringUtil.isAllowedChatCharacter(chEv.codepoint()))
+        if (Compat.isAllowedChatCharacter(chEv.codepoint()))
         {
             insertText(chEv.codepointAsString());
             return true;
@@ -422,14 +446,40 @@ public class InputWidget extends AbstractWidget
     @Override
     public boolean keyPressed(@NonNull KeyEvent keyEvent)
     {
+        return handleKeyPressed(keyEvent.key(), keyEvent.modifiers());
+    }
+    //?} else {
+    /*@Override
+    public boolean charTyped(char chr, int modifiers)
+    {
+        if (!this.isFocused() || isDisabled || isReadOnly) return false;
+
+        if (Compat.isAllowedChatCharacter(chr))
+        {
+            insertText(String.valueOf(chr));
+            return true;
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers)
+    {
+        return handleKeyPressed(keyCode, modifiers);
+    }
+    *///?}
+
+    private boolean handleKeyPressed(int key, int modifiers)
+    {
         if (!this.isFocused() || isDisabled) return false;
 
-        boolean ctrl = (keyEvent.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 ||
-                (keyEvent.modifiers() & GLFW.GLFW_MOD_SUPER) != 0;
-        boolean shift = (keyEvent.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean ctrl = (modifiers & GlfwKeys.GLFW_MOD_CONTROL) != 0 ||
+                (modifiers & GlfwKeys.GLFW_MOD_SUPER) != 0;
+        boolean shift = (modifiers & GlfwKeys.GLFW_MOD_SHIFT) != 0;
 
         // Accept suggestion with Tab (only if cursor is at end and no selection)
-        if (keyEvent.key() == GLFW.GLFW_KEY_TAB && shouldShowSuggestion())
+        if (key == GlfwKeys.GLFW_KEY_TAB && shouldShowSuggestion())
         {
             if (!suggestionIsCompletion())
             {
@@ -486,69 +536,69 @@ public class InputWidget extends AbstractWidget
         // Clipboard operations
         if (ctrl)
         {
-            switch (keyEvent.key())
+            switch (key)
             {
-                case GLFW.GLFW_KEY_C:
+                case GlfwKeys.GLFW_KEY_C:
                     copyToClipboard();
                     return true;
-                case GLFW.GLFW_KEY_X:
+                case GlfwKeys.GLFW_KEY_X:
                     if (!isReadOnly)
                     {
                         cutToClipboard();
                     }
                     return true;
-                case GLFW.GLFW_KEY_V:
+                case GlfwKeys.GLFW_KEY_V:
                     if (!isReadOnly)
                     {
                         pasteFromClipboard();
                     }
                     return true;
-                case GLFW.GLFW_KEY_A:
+                case GlfwKeys.GLFW_KEY_A:
                     selectAll();
                     return true;
             }
         }
 
-        if (isReadOnly && (keyEvent.key() == GLFW.GLFW_KEY_BACKSPACE || keyEvent.key() == GLFW.GLFW_KEY_DELETE))
+        if (isReadOnly && (key == GlfwKeys.GLFW_KEY_BACKSPACE || key == GlfwKeys.GLFW_KEY_DELETE))
             return false;
 
-        if (ModKeybinds.getInputSubmitKey().matches(keyEvent))
+        if (Compat.keyMatches(ModKeybinds.getInputSubmitKey(), key, 0, modifiers))
         {
             submit();
             return true;
         }
 
         // Movement and editing
-        return switch (keyEvent.key())
+        return switch (key)
         {
-            case GLFW.GLFW_KEY_LEFT ->
+            case GlfwKeys.GLFW_KEY_LEFT ->
             {
                 moveCursorLeft(ctrl, shift);
                 yield true;
             }
-            case GLFW.GLFW_KEY_RIGHT ->
+            case GlfwKeys.GLFW_KEY_RIGHT ->
             {
                 moveCursorRight(ctrl, shift);
                 yield true;
             }
-            case GLFW.GLFW_KEY_HOME ->
+            case GlfwKeys.GLFW_KEY_HOME ->
             {
                 moveCursorToStart(shift);
                 yield true;
             }
-            case GLFW.GLFW_KEY_END ->
+            case GlfwKeys.GLFW_KEY_END ->
             {
                 moveCursorToEnd(shift);
                 yield true;
             }
-            case GLFW.GLFW_KEY_BACKSPACE ->
+            case GlfwKeys.GLFW_KEY_BACKSPACE ->
             {
                 // Ctrl/Cmd + Backspace clears the entire field
                 if (ctrl) clearText();
                 else handleBackspace();
                 yield true;
             }
-            case GLFW.GLFW_KEY_DELETE ->
+            case GlfwKeys.GLFW_KEY_DELETE ->
             {
                 handleDelete(ctrl);
                 yield true;
@@ -626,7 +676,7 @@ public class InputWidget extends AbstractWidget
 
     private void setCursorPosition(int pos, boolean selecting)
     {
-        pos = Math.clamp(pos, 0, text.length());
+        pos = com.drypted.quicksearch.client.util.Compat.clamp(pos, 0, text.length());
 
         if (selecting)
         {
@@ -833,7 +883,7 @@ public class InputWidget extends AbstractWidget
         StringBuilder filtered = new StringBuilder();
         for (char c : clipboard.toCharArray())
         {
-            if (StringUtil.isAllowedChatCharacter(c))
+            if (Compat.isAllowedChatCharacter(c))
             {
                 filtered.append(c);
             }
@@ -867,7 +917,7 @@ public class InputWidget extends AbstractWidget
 
         // Clamp scroll offset
         int maxScroll = Math.max(0, FONT.width(text) - textAreaWidth);
-        scrollOffset = Math.clamp(scrollOffset, 0, maxScroll);
+        scrollOffset = com.drypted.quicksearch.client.util.Compat.clamp(scrollOffset, 0, maxScroll);
     }
 
     private void resetCaretBlink()
@@ -877,10 +927,47 @@ public class InputWidget extends AbstractWidget
 
     /* Mouse Interaction */
 
+    //? if >=1.21.9 {
     @Override
     public boolean mouseClicked(MouseButtonEvent mEv, boolean doubleClick)
     {
-        if (!this.isMouseOver(mEv.x(), mEv.y()))
+        return handleMouseClicked(mEv.x(), mEv.y(), mEv.button());
+    }
+
+    @Override
+    public boolean mouseDragged(@NonNull MouseButtonEvent mEv, double dragX, double dragY)
+    {
+        return handleMouseDragged(mEv.x());
+    }
+
+    @Override
+    public boolean mouseReleased(@NonNull MouseButtonEvent mEv)
+    {
+        return handleMouseReleased(mEv.button());
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    {
+        return handleMouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY)
+    {
+        return handleMouseDragged(mouseX);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button)
+    {
+        return handleMouseReleased(button);
+    }
+    *///?}
+
+    private boolean handleMouseClicked(double mouseX, double mouseY, int button)
+    {
+        if (!this.isMouseOver(mouseX, mouseY))
         {
             if (this.isFocused())
             {
@@ -893,12 +980,12 @@ public class InputWidget extends AbstractWidget
         if (isDisabled) return false;
 
         // Left click
-        if (mEv.button() == 0)
+        if (button == 0)
         {
             setFocused(true);
 
             // Single click - place caret
-            int clickPos = getCharacterIndexAt(mEv.x());
+            int clickPos = getCharacterIndexAt(mouseX);
             setCursorPosition(clickPos, false);
             updateScrollOffset();
             isDragging = true;
@@ -910,12 +997,11 @@ public class InputWidget extends AbstractWidget
         return false;
     }
 
-    @Override
-    public boolean mouseDragged(@NonNull MouseButtonEvent mEv, double dragX, double dragY)
+    private boolean handleMouseDragged(double mouseX)
     {
         if (!isDragging || isDisabled) return false;
 
-        double clampedX = Math.max(getTextX(), mEv.x());
+        double clampedX = Math.max(getTextX(), mouseX);
         int currentPos = getCharacterIndexAt(clampedX);
         selectionStart = dragStartPos;
         selectionEnd = currentPos;
@@ -925,10 +1011,9 @@ public class InputWidget extends AbstractWidget
         return true;
     }
 
-    @Override
-    public boolean mouseReleased(@NonNull MouseButtonEvent mEv)
+    private boolean handleMouseReleased(int button)
     {
-        if (mEv.button() == 0 && isDragging)
+        if (button == 0 && isDragging)
         {
             isDragging = false;
             return true;
@@ -961,7 +1046,7 @@ public class InputWidget extends AbstractWidget
     {
         if (text.isEmpty()) return;
 
-        pos = Math.clamp(pos, 0, text.length() - 1);
+        pos = com.drypted.quicksearch.client.util.Compat.clamp(pos, 0, text.length() - 1);
 
         int start = pos;
         int end = pos;
@@ -1240,7 +1325,7 @@ public class InputWidget extends AbstractWidget
         // independent ghost text (not a prefix completion) is inserted in full on Tab
         if (!suggestionIsCompletion()) return ghostText.length();
 
-        CompletionType activeType = Minecraft.getInstance().hasShiftDown()
+        CompletionType activeType = Compat.hasShiftDown()
                                     ? QuickSearchClient.getConfig().search.shiftCompletionType
                                     : QuickSearchClient.getConfig().search.normalCompletionType;
 

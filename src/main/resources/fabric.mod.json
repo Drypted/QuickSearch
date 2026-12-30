@@ -28,10 +28,10 @@
     }
   ],
   "depends": {
-    "fabricloader": ">=${loader_version}",
+    "fabricloader": ">=${loader}",
     "fabric-api": "*",
-    "minecraft": "${minecraft_version}",
-    "cloth-config": ">=15.0.0",
-    "modmenu": ">=11.0.0"
+    "minecraft": "${minecraft}",
+    "cloth-config": ">=${cloth_version}",
+    "modmenu": ">=${modmenu_version}"
   }
 }

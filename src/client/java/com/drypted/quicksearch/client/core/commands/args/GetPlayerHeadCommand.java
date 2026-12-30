@@ -6,11 +6,17 @@ import com.drypted.quicksearch.client.core.blueprints.commands.argument.types.Us
 import com.drypted.quicksearch.client.core.blueprints.feedback.CommandFeedback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
+//? if >=1.20.5 {
 import net.minecraft.core.component.DataComponents;
+//?} else {
+/*import net.minecraft.nbt.CompoundTag;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+//? if >=1.20.5 {
 import net.minecraft.world.item.component.ResolvableProfile;
+//?}
 
 public class GetPlayerHeadCommand extends ArgumentedCommand
 {
@@ -31,7 +37,8 @@ public class GetPlayerHeadCommand extends ArgumentedCommand
     {
         CommandFeedback argsError = validateArgs(args);
         if (argsError.haltsExecution()) return argsError;
-        else if (argsError.isNotNone()) player.displayClientMessage(
+        else if (argsError.isNotNone()) com.drypted.quicksearch.client.util.Compat.sendMessage(
+                player,
                 Component.literal(argsError.getSeverity().getName() + ": " + argsError.getMessage()) //
                          .withStyle(ChatFormatting.GOLD), false
         );
@@ -42,10 +49,21 @@ public class GetPlayerHeadCommand extends ArgumentedCommand
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
 
 
-        head.set(
-                DataComponents.PROFILE,
-                ResolvableProfile.createUnresolved(playerName)
+        //? if >=1.20.5 {
+        //? if >=1.21.9 {
+        ResolvableProfile profile = ResolvableProfile.createUnresolved(playerName);
+        //?} else {
+        /*ResolvableProfile profile = new ResolvableProfile(
+                java.util.Optional.of(playerName),
+                java.util.Optional.empty(),
+                new com.mojang.authlib.properties.PropertyMap()
         );
+        *///?}
+        head.set(DataComponents.PROFILE, profile);
+        //?} else {
+        /*CompoundTag tag = head.getOrCreateTag();
+        tag.putString("SkullOwner", playerName);
+        *///?}
         head.setCount(1);
 
         GiveItemAction.run(player, head, playerName + " Head");

@@ -1,6 +1,8 @@
 package com.drypted.quicksearch.client.core.blueprints.ui.common;
 
+//? if >=1.21.9 {
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 
 /// Was added in 1.21.1, because of non-existence of {@link MouseButtonClick}
 /// <br>
@@ -12,6 +14,7 @@ public record MouseButtonClick(double x, double y, int button)
         this(x, y, 0);
     }
 
+    //? if >=1.21.9 {
     public static MouseButtonClick from(MouseButtonEvent event)
     {
         return new MouseButtonClick(
@@ -20,6 +23,7 @@ public record MouseButtonClick(double x, double y, int button)
                 event.button()
         );
     }
+    //?}
 
     public static MouseButtonClick from(double x, double y) { return new MouseButtonClick(x, y, 0); }
 

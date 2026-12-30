@@ -63,13 +63,13 @@ public final class ResultPresenter
             return;
         }
 
-        setSubmitItemResult(results.getFirst());
+        setSubmitItemResult(results.get(0));
         inputWidget.clearError();
 
         String currentText = inputWidget.getText().trim();
         if (!currentText.isEmpty())
         {
-            ItemsResultData topResult = results.getFirst();
+            ItemsResultData topResult = results.get(0);
             String itemName = topResult.getName();
             if (itemName.toLowerCase().startsWith(currentText.toLowerCase()) && !itemName.equalsIgnoreCase(currentText))
             {
@@ -129,7 +129,7 @@ public final class ResultPresenter
         String currentText = inputWidget.getText().trim();
         if (!currentText.isEmpty() && !currentText.contains(" "))
         {
-            Command topResult = results.getFirst();
+            Command topResult = results.get(0);
             String commandWithSlash = "/" + topResult.getName();
             if (commandWithSlash.toLowerCase()
                                 .startsWith(currentText.toLowerCase()) &&
@@ -177,7 +177,7 @@ public final class ResultPresenter
 
         String currentText = inputWidget.getText();
         String currentPartial = args.length > 0 ? args[args.length - 1] : "";
-        String topSuggestion = suggestions.getFirst();
+        String topSuggestion = suggestions.get(0);
         if (topSuggestion.toLowerCase().startsWith(currentPartial.toLowerCase()) && !topSuggestion.equalsIgnoreCase(
                 currentPartial))
         {

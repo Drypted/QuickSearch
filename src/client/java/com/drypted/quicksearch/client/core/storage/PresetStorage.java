@@ -48,7 +48,9 @@ public abstract class PresetStorage<T>
      */
     public void save(String name, T value) throws IOException
     {
-        JsonElement encoded = getCodec().encodeStart(OPS, value).getOrThrow();
+        JsonElement encoded = getCodec().encodeStart(OPS, value)
+                .result()
+                .orElseThrow(() -> new IllegalArgumentException("Failed to encode preset '" + name + "'"));
 
         JsonObject root = readFile();
         root.add(name.toLowerCase(), encoded);

@@ -8,10 +8,12 @@ import com.drypted.quicksearch.client.ui.renderer.RenderCommon;
 import com.drypted.quicksearch.client.ui.styling.Styles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+//? if >=1.21.9 {
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -83,15 +85,33 @@ public class ResultDataWidget extends AbstractWidget implements ScrollBoxWidgetE
         boolean renderIcon = this.icon != null && !this.icon.isEmpty() && this.icon.getItem() != Items.AIR;
         boolean renderTitle = this.title != null && !this.title.isEmpty();
         boolean renderSubtitle = this.subtitle != null && !this.subtitle.isEmpty();
-        this.setHeight((2 * paddingY) + Math.max(
+        com.drypted.quicksearch.client.util.Compat.setWidgetHeight(this, (2 * paddingY) + Math.max(
                 renderIcon ? ICON_SIZE : 0, //
                 (renderTitle ? getFont().lineHeight : 0) + //
                         (renderSubtitle ? SUBTITLE_SPACING + (int) (getFont().lineHeight * SUBTITLE_SCALE) : 0)
         ));
     }
 
+    //? if >=26.4 {
     @Override
-    protected final void renderWidget(@NonNull GuiGraphics g, int mouseX, int mouseY, float delta)
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor g)
+    {
+        renderCompat(g, g.mouseX(), g.mouseY(), g.partialTicks());
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    //?} elif >=26.1 {
+    /*@Override
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    {
+        renderCompat(g, mouseX, mouseY, delta);
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    *///?} else {
+    /*@Override
+    public void renderWidget(@NonNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta)
+    *///?}
     {
         textColor.makeOpaque();
 
@@ -146,7 +166,7 @@ public class ResultDataWidget extends AbstractWidget implements ScrollBoxWidgetE
         g.disableScissor();
     }
 
-    private void renderContent(@NonNull GuiGraphics g, int startPosX, int startPosY)
+    private void renderContent(@NonNull GuiGraphicsExtractor g, int startPosX, int startPosY)
     {
         // icon
         int iconX = (int) (startPosX + outlineThickness + paddingX);
@@ -164,7 +184,7 @@ public class ResultDataWidget extends AbstractWidget implements ScrollBoxWidgetE
                                    : textColor;
 
         boolean shouldRenderTitle = this.title != null && !this.title.isEmpty();
-        if (shouldRenderTitle) g.drawString(getFont(), this.title, titleX, titleY, effectivetextColor.asInt(), false);
+        if (shouldRenderTitle) RenderCommon.drawText(g, getFont(), this.title, titleX, titleY, effectivetextColor.asInt(), false);
 
         // subtitle
         boolean shouldRenderSubtitle = this.subtitle != null && !this.subtitle.isEmpty();
@@ -199,23 +219,50 @@ public class ResultDataWidget extends AbstractWidget implements ScrollBoxWidgetE
 
     /* Input */
 
+    //? if >=1.21.9 {
     @Override
     public void onClick(@NonNull MouseButtonEvent mEv, boolean doubleClick)
     {
-        this.pressed = true;
+        onClickCompat(MouseButtonClick.from(mEv));
     }
 
     @Override
     public void onRelease(@NonNull MouseButtonEvent mEv)
     {
+        onReleaseCompat(MouseButtonClick.from(mEv));
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    {
+        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        onClickCompat(MouseButtonClick.from(mouseX, mouseY, button));
+        return handled;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button)
+    {
+        boolean handled = super.mouseReleased(mouseX, mouseY, button);
+        onReleaseCompat(MouseButtonClick.from(mouseX, mouseY, button));
+        return handled;
+    }
+    *///?}
+
+    private void onClickCompat(MouseButtonClick mEv)
+    {
+        this.pressed = true;
+    }
+
+    private void onReleaseCompat(MouseButtonClick mEv)
+    {
         this.pressed = false;
 
         if (!this.isDisabled())
         {
-            MouseButtonClick clickPoint = MouseButtonClick.from(mEv);
-            if (isMouseInButton(clickPoint))
+            if (isMouseInButton(mEv))
             {
-                onClickCallback.accept(clickPoint, pressed);
+                onClickCallback.accept(mEv, pressed);
             }
         }
     }
@@ -226,13 +273,13 @@ public class ResultDataWidget extends AbstractWidget implements ScrollBoxWidgetE
         // mouseY = clickPoint.y();
         // startX = this.getX();
         // startY = this.getY();
-        // endX   = this.getRight();
-        // endY   = this.getBottom();
+        // endX   = (this.getX() + this.getWidth());
+        // endY   = (this.getY() + this.getHeight());
         // return (mouseX >= startX && mouseX <= endX) // x axis check
         //         && (mouseY >= startY && clickPoint.y() <= endY); // y axis check
 
-        return (clickPoint.x() >= this.getX() && clickPoint.x() <= this.getRight()) // x axis check
-                && (clickPoint.y() >= this.getY() && clickPoint.y() <= this.getBottom()); // y axis check
+        return (clickPoint.x() >= this.getX() && clickPoint.x() <= (this.getX() + this.getWidth())) // x axis check
+                && (clickPoint.y() >= this.getY() && clickPoint.y() <= (this.getY() + this.getHeight())); // y axis check
     }
 
     /* State Methods */

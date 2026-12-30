@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.drypted.quicksearch.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "${java}",
   "mixins": [
   ],
   "injectors": {

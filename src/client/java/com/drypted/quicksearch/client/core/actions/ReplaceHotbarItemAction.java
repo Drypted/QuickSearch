@@ -3,6 +3,7 @@ package com.drypted.quicksearch.client.core.actions;
 import com.drypted.quicksearch.client.QuickSearchClient;
 import com.drypted.quicksearch.client.core.blueprints.ItemsResultData;
 import com.drypted.quicksearch.client.core.blueprints.actions.Action;
+import com.drypted.quicksearch.client.util.ItemCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.item.ItemInput;
@@ -29,8 +30,7 @@ public class ReplaceHotbarItemAction extends Action
         ItemStack stack = null;
         try
         {
-            // signature: createItemStack(int maxStackSize, boolean checkSize)
-            if (item != null) stack = item.createItemStack(maxStackSize, false);
+            if (item != null) stack = ItemCompat.createItemStack(item, maxStackSize, false);
         }
         catch (Exception ignored)
         {
@@ -75,7 +75,7 @@ public class ReplaceHotbarItemAction extends Action
             String message = "Set slot " + (slotIndex + 1) + " to " + displayName;
             if (displayName.isEmpty()) message = "Cleared slot " + (slotIndex + 1);
 
-            player.displayClientMessage(Component.literal(message), true);
+            com.drypted.quicksearch.client.util.Compat.sendMessage(player, Component.literal(message), true);
         }
 
         final float volume = 0.5f;

@@ -56,7 +56,7 @@ public class ReplaceInventoryItemAction extends Action
             String message = "Set inventory slot " + (slotIndex + 1) + " to " + displayName;
             if (displayName.isEmpty()) message = "Cleared inventory slot " + (slotIndex + 1);
 
-            player.displayClientMessage(Component.literal(message), true);
+            com.drypted.quicksearch.client.util.Compat.sendMessage(player, Component.literal(message), true);
         }
 
         final float volume = 0.5f;

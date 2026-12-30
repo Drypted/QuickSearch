@@ -50,7 +50,8 @@ public final class SubmitHandler
 
         if (!error.getMessage().isEmpty())
         {
-            player.displayClientMessage(
+            com.drypted.quicksearch.client.util.Compat.sendMessage(
+                    player,
                     Component.literal(error.getSeverity().getName() + ": " + error.getMessage())
                              .withStyle(error.getSeverity().getChatColor()), false
             );

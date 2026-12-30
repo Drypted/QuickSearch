@@ -55,7 +55,6 @@ public final class VisibilityController
     {
         if (widget == null) return;
 
-        widget.visible = visible;
-        widget.active = visible;
+        com.drypted.quicksearch.client.util.Compat.setWidgetVisible(widget, visible);
     }
 }

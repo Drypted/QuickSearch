@@ -30,7 +30,8 @@ public class TemplateArgsCommand extends ArgumentedCommand
             return error;
         }
 
-        player.displayClientMessage(
+        com.drypted.quicksearch.client.util.Compat.sendMessage(
+                player,
                 Component.literal("Test With Args commands executed with args \"" //
                                           + String.join(", ", args) + "\""), true
         );

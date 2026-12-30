@@ -1,0 +1,58 @@
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Release tags to sync, comma-separated (blank = all published releases)"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Show what would be uploaded without uploading"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: publish release assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAGS: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tags }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_PROJECT_ID: p9WZvvnx
+          MODRINTH_SLUG: quick-search
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CURSEFORGE_SLUG: ${{ vars.CURSEFORGE_SLUG }}
+        run: python3 .github/scripts/publish_mod.py
+
+      - name: commit publish state
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain .github/publish-state.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/publish-state.json
+            git commit -m "Update publish state [skip ci]"
+            git push origin HEAD:${{ github.event.repository.default_branch }}
+          fi

@@ -22,7 +22,7 @@ public class TemplateNoArgsCommand implements Command
     @Override
     public CommandFeedback execute(String[] args, LocalPlayer player)
     {
-        player.displayClientMessage(Component.literal("Test No Args commands executed."), true);
+        com.drypted.quicksearch.client.util.Compat.sendMessage(player, Component.literal("Test No Args commands executed."), true);
 
         return CommandFeedback.NO_ERROR;
     }

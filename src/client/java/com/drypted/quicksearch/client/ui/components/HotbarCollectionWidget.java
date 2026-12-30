@@ -7,16 +7,18 @@ import com.drypted.quicksearch.client.core.blueprints.ui.common.Color;
 import com.drypted.quicksearch.client.core.blueprints.ui.common.RoundedCorners;
 import com.drypted.quicksearch.client.ui.renderer.RenderCommon;
 import com.drypted.quicksearch.client.ui.styling.Styles;
+import com.drypted.quicksearch.client.util.GlfwKeys;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+//? if >=1.21.9 {
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 
@@ -72,7 +74,7 @@ public class HotbarCollectionWidget extends AbstractWidget
         this.setX(centerX - (width / 2));
         this.setY(startY - HELP_TEXT_MARGIN - HELP_TEXT_HEIGHT);
         this.setWidth(width);
-        this.setHeight(searchBarY - (startY - HELP_TEXT_MARGIN - HELP_TEXT_HEIGHT));
+        com.drypted.quicksearch.client.util.Compat.setWidgetHeight(this, searchBarY - (startY - HELP_TEXT_MARGIN - HELP_TEXT_HEIGHT));
     }
 
     private void distributeHotbarSlots(int centerX, int width, int startY)
@@ -80,7 +82,7 @@ public class HotbarCollectionWidget extends AbstractWidget
         final int slotsWidth = SLOT_SIZE * HOTBAR_SLOTS;
         final int remainingWidth = width - slotsWidth;
         int spacing = remainingWidth / (HOTBAR_SLOTS - 1);
-        spacing = Math.clamp(spacing, MIN_SLOT_SPACING, MAX_SLOT_SPACING);
+        spacing = com.drypted.quicksearch.client.util.Compat.clamp(spacing, MIN_SLOT_SPACING, MAX_SLOT_SPACING);
         final int usedWidth = slotsWidth + (spacing * (HOTBAR_SLOTS - 1));
 
         int cursor = centerX - (usedWidth / 2);
@@ -107,15 +109,39 @@ public class HotbarCollectionWidget extends AbstractWidget
 
     /* RENDERING */
 
+    //? if >=26.4 {
     @Override
-    protected void renderWidget(@NonNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick)
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor guiGraphics)
     {
-        hotbarSlotWidgets.forEach(widget -> widget.render(guiGraphics, mouseX, mouseY, partialTick));
+        renderCompat(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), guiGraphics.partialTicks());
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    //?} elif >=26.1 {
+    /*@Override
+    public void extractWidgetRenderState(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    {
+        renderCompat(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    private void renderCompat(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    *///?} else {
+    /*@Override
+    public void renderWidget(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick)
+    *///?}
+    {
+        //? if >=26.4 {
+        hotbarSlotWidgets.forEach(widget -> widget.extractRenderState(guiGraphics));
+        //?} elif >=26.1 {
+        /*hotbarSlotWidgets.forEach(widget -> widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTick));
+        *///?} else {
+        /*hotbarSlotWidgets.forEach(widget -> widget.render(guiGraphics, mouseX, mouseY, partialTick));
+        *///?}
 
         if (QuickSearchClient.getConfig().hotbar.showHotbarHelpText && this.isFocused())
         {
             int startX = this.getX();
-            int endX = this.getRight();
+            int endX = (this.getX() + this.getWidth());
             if (this.getWidth() < MIN_HELP_TEXT_WIDTH)
             {
                 // is size is smaller, expand to minimum size
@@ -150,7 +176,7 @@ public class HotbarCollectionWidget extends AbstractWidget
 
     /* Close Button */
 
-    private void drawCloseButton(GuiGraphics guiGraphics, int xPos)
+    private void drawCloseButton(GuiGraphicsExtractor guiGraphics, int xPos)
     {
         final int startX = xPos + CLOSE_BUTTON_PADDING;
         final int startY = this.getY() + CLOSE_BUTTON_PADDING;
@@ -160,7 +186,7 @@ public class HotbarCollectionWidget extends AbstractWidget
         RenderCommon.drawX(guiGraphics, startX, startY, endX, endY, CloseButtonColor, 1, true);
     }
 
-    private void drawCloseButtonTooltip(GuiGraphics guiGraphics, double mouseX, double mouseY)
+    private void drawCloseButtonTooltip(GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY)
     {
         final int zOrder = 500;
 
@@ -263,7 +289,7 @@ public class HotbarCollectionWidget extends AbstractWidget
 
     /* STATICS */
 
-    private static boolean isShiftPressed(int modifiers) { return (modifiers & GLFW.GLFW_MOD_SHIFT) != 0; }
+    private static boolean isShiftPressed(int modifiers) { return (modifiers & GlfwKeys.GLFW_MOD_SHIFT) != 0; }
 
     /* GETTERS */
 
@@ -288,6 +314,7 @@ public class HotbarCollectionWidget extends AbstractWidget
         });
     }
 
+    //? if >=1.21.9 {
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent mEv, boolean doubleClick)
     {
@@ -323,6 +350,43 @@ public class HotbarCollectionWidget extends AbstractWidget
 
         return super.mouseReleased(mEv);
     }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button)
+    {
+        if (this.isOverCloseButton(mouseX, mouseY))
+        {
+            return true;
+        }
+
+        for (HotbarSlotWidget widget : hotbarSlotWidgets)
+        {
+            if (!isOverSlot(widget, mouseX, mouseY)) continue;
+
+            this.activeMouseModifiers = 0;
+            final boolean consumed = widget.mouseClicked(mouseX, mouseY, button);
+            this.activeMouseModifiers = 0;
+            super.mouseClicked(mouseX, mouseY, button);
+            return consumed;
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button)
+    {
+        if (this.isOverCloseButton(mouseX, mouseY))
+        {
+            QuickSearchClient.getConfig().hotbar.showHotbarHelpText = false;
+            QuickSearchClient.saveConfig();
+        }
+
+        unpressAllSlots();
+
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+    *///?}
 
     private boolean isOverSlot(@NonNull HotbarSlotWidget widget, double mouseX, double mouseY)
     {

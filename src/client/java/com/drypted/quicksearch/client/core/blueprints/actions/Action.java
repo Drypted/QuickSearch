@@ -18,7 +18,7 @@ public class Action
 
     protected static void showErrorMessage(LocalPlayer player, String text)
     {
-        player.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.RED), true);
+        com.drypted.quicksearch.client.util.Compat.sendMessage(player, Component.literal(text).withStyle(ChatFormatting.RED), true);
     }
 
     protected static boolean validate(LocalPlayer player, ItemStack stack)
