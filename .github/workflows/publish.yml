@@ -42,8 +42,8 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           MODRINTH_PROJECT_ID: p9WZvvnx
           MODRINTH_SLUG: quick-search
-          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
-          CURSEFORGE_SLUG: ${{ vars.CURSEFORGE_SLUG }}
+          CURSEFORGE_PROJECT_ID: "1518506"
+          CURSEFORGE_SLUG: quick-search-mc
         run: python3 .github/scripts/publish_mod.py
 
       - name: commit publish state
